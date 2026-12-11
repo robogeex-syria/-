@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>توثيق قبور حي القدم</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,"Segoe UI",Tahoma,sans-serif;background:#f3f1ec;color:#1f2a24;padding:0 16px 40px}
+header{text-align:center;padding:18px 0 6px}
+h1{font-size:1.35rem;margin:0}
+main{max-width:520px;margin:auto}
+.card{background:#fff;border-radius:14px;padding:16px;margin-top:14px;box-shadow:0 1px 4px #0001}
+button{font:inherit;border:0;border-radius:10px;padding:12px;cursor:pointer;background:#e7e4dc;color:inherit}
+.primary{background:#2f6b4f;color:#fff;font-weight:700;width:100%}
+#mic{width:100%;font-size:1.3rem;padding:22px;background:#2f6b4f;color:#fff;font-weight:700}
+#mic.on{background:#b3261e}
+.hint{font-size:.85rem;color:#666;line-height:1.7;margin:10px 0}
+label{display:block;font-weight:700;margin:12px 0 4px;font-size:.95rem}
+input,select,textarea{font:inherit;font-size:1.05rem;width:100%;padding:11px;border:1px solid #ccc7bb;border-radius:10px;background:#fff;color:inherit}
+.missing{border-color:#d08a00;background:#fff8e8}
+.row{display:flex;gap:8px;margin-top:8px}
+.row>*{flex:1}
+#msg{min-height:1.4em;font-weight:700;color:#8a5a00;margin:8px 0 0;line-height:1.6}
+.item{border-bottom:1px solid #eee;padding:10px 0}
+.item b{display:block}
+.item small{color:#666}
+.item button{padding:6px 14px;font-size:.9rem}
+</style>
+</head>
+<body>
+<header><h1>توثيق قبور حي القدم</h1></header>
+<main>
+
+<section class="card">
+  <button id="mic" type="button">🎤 اضغط وسجّل</button>
+  <p class="hint">احكي مثلاً:<br><b>«رقم ٢٥، أحمر ١٠٣، الاسم محمد أحمد الخطيب، في شاهدة»</b><br>أو «ما في شاهدة». وبعدين اضغط الزر مرة تانية.</p>
+  <label for="heard">الكلام المسموع (فيك تعدلو)</label>
+  <textarea id="heard" rows="3"></textarea>
+  <p id="formal" class="hint"></p>
+  <div class="row"><button id="parse" type="button">افرز الكلام عالخانات</button></div>
+</section>
+
+<form class="card" id="form" autocomplete="off">
+  <label for="n1">الرقم الأول</label>
+  <input id="n1" inputmode="numeric">
+  <label for="red">الرقم الأحمر</label>
+  <input id="red" inputmode="numeric">
+  <label for="name">الاسم الكامل</label>
+  <input id="name">
+  <label for="stone">في شاهدة؟</label>
+  <select id="stone"><option value="">— اختار —</option><option>نعم</option><option>لا</option></select>
+  <p id="msg" role="status"></p>
+  <button class="primary" id="save">حفظ القبر</button>
+  <div class="row"><button type="button" id="clear">تفريغ الخانات</button></div>
+</form>
+
+<section class="card">
+  <button class="primary" id="excel" type="button">⬇️ تنزيل ملف إكسل</button>
+  <p class="hint">المعلومات محفوظة على هاد التلفون فقط. نزّل الإكسل بآخر كل يوم.</p>
+  <label for="search">القبور المسجلة (<span id="count">0</span>)</label>
+  <input id="search" placeholder="بحث بالاسم أو الرقم">
+  <div id="list"></div>
+</section>
+</main>
+
+<script id="parser">
+const norm = s => s.replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');
+const latin = s => s.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+
+const NUM = {};
+const add = (v,words) => words.split(' ').forEach(w => NUM[norm(w)] = v);
+add(0,'صفر زيرو'); add(1,'واحد وحدة واحدة'); add(2,'اثنين اثنان تنين تنتين اتنين ثنتين'); add(3,'ثلاثة ثلاث تلاتة تلاته تلات'); add(4,'اربعة اربع');
+add(5,'خمسة خمس'); add(6,'ستة ست'); add(7,'سبعة سبع'); add(8,'ثمانية ثمان تمانية تماني تمان ثماني'); add(9,'تسعة تسع'); add(10,'عشرة عشر');
+add(11,'حدعش احدعش احدعشر'); add(12,'اطنعش طنعش تنعش اتنعش اثنعش اثناعشر'); add(13,'تلطعش تلتطعش ثلطعش'); add(14,'اربعطعش اربطعش'); add(15,'خمسطعش خمصطعش');
+add(16,'ستطعش سطعش'); add(17,'سبعطعش سبعتعش'); add(18,'تمنطعش تمنتعش ثمنطعش'); add(19,'تسعطعش تسعتعش');
+['عشر','ثلاث','اربع','خمس','ست','سبع','ثمان','تسع'].forEach((w,i)=>{const v=(i+2)*10; add(v,w+'ين '+w+'ون')});
+add(30,'تلاتين'); add(80,'تمانين');
+add(100,'مية ميه مئة مائة ميت'); add(200,'ميتين متين مئتين مئتان مائتين');
+[[3,'تلت ثلاث تلات'],[4,'اربع'],[5,'خمس'],[6,'ست'],[7,'سبع'],[8,'تمن ثمان تمان'],[9,'تسع']].forEach(([v,p])=>p.split(' ').forEach(w=>add(v*100,`${w}مية ${w}مئة ${w}مائة`)));
+add(1000,'الف'); add(2000,'الفين'); add(-1000,'تلاف الاف');
+
+const STONE = /^و?(ال|بال)?(شاهده|شاهد|شهاده|شاهدت|شاهدتو)$/;
+const NEG = ['ما','مافي','مافيه','مافيش','مو','لا','بدون','بلا','ليس','مفي','غير'];
+const AROUND = [...NEG,'في','فيه','فيها','مع','نعم','اي','ايه','يوجد','توجد','موجود','موجوده','عليه','عليها','له','لها','الو','الا','عندو'];
+
+function tokens(text){
+  return latin(text).replace(/[،,.؛:!?؟\-\/]/g,' ').replace(/(\d+)/g,' $1 ').split(/\s+/).filter(Boolean)
+    .map(raw => ({raw, n:norm(raw), used:false}));
+}
+const strip = n => (n.length>1 && n[0]==='و' && !(n in NUM)) ? n.slice(1) : n;
+const val = t => t && (/^\d+$/.test(t.n) ? t.n : NUM[t.n] ?? NUM[strip(t.n)]);
+const isNum = t => val(t) !== undefined;
+
+// يقرأ رقم يبدأ من الموقع i: «مية وخمسة وعشرين» = 125، و«واحد تنين» = 12
+function readNumber(T,i,bare){
+  let total=0, group=0, out='', started=false, j=i;
+  const flush = () => { if(started){ out += String(total+group); total=group=0; started=false; } };
+  for(; j<T.length; j++){
+    const t=T[j];
+    if(t.n==='و' && started && isNum(T[j+1])) continue;
+    if(!isNum(t)) break;
+    const joined = t.n[0]==='و' && !(t.n in NUM);
+    if(/^\d+$/.test(t.n)){ if(bare && (started||out)) break; flush(); out+=t.n; if(bare){ j++; break; } continue; }
+    const v = val(t);
+    if(v===-1000 || (v===1000 && group)){ total += (group||1)*1000; group=0; started=true; }
+    else if(v===100 && group>0 && group<10 && !joined){ group*=100; }
+    else if(!started){ group=v; started=true; }
+    else if(joined || T[j-1].n==='و' || (group%100===0 && v<group) || (!group && total)){ group+=v; }
+    else if(v===10 && group%10 && group<10){ group+=10; }
+    else if(bare) break;
+    else { flush(); group=v; started=true; }
+  }
+  flush();
+  return {value:out, end:j};
+}
+const use = (T,a,b) => { for(let k=a;k<b;k++) T[k].used=true; };
+
+// كتابة الأسماء بالفصحى: تصحيح إملائي فقط بدون تغيير الاسم
+const SPELL = {};
+'أحمد إبراهيم إسماعيل أسامة أيمن أنس أمين أكرم أشرف أديب أنور إياد إيمان أمل أسماء أميرة أمينة آمنة أبو أم إسلام إلياس أيوب أسعد أمجد فاطمة عائشة خديجة عبلة سميرة منيرة سعاد نجاة هبة رقية حليمة نعيمة وفيقة بديعة صبحية فوزية سلمى ليلى هدى منى يحيى مصطفى موسى عيسى مرتضى حمزة طلحة أسامة عطية قتيبة عبيدة معاوية حذيفة'
+  .split(' ').forEach(w => SPELL[norm(w)] = w);
+const TITLES = {'حجي':'الحاج','الحجي':'الحاج','حج':'الحاج','حجه':'الحاجة','الحجه':'الحاجة','حاجه':'الحاجة'};
+const fixName = words => words.map(w => TITLES[norm(w)] || SPELL[norm(w)] || w).join(' ');
+const formal = r => [
+  r.n1 && 'الرقم الأول: '+r.n1,
+  r.red && 'الرقم الأحمر: '+r.red,
+  r.name && 'الاسم الكامل: '+r.name,
+  r.stone && (r.stone==='نعم' ? 'توجد شاهدة' : 'لا توجد شاهدة')
+].filter(Boolean).join('، ');
+
+function parseGrave(text){
+  const T = tokens(text), r = {n1:'', red:'', name:'', stone:''};
+
+  // الشاهدة
+  for(let i=0;i<T.length;i++){
+    if(!STONE.test(T[i].n)) continue;
+    let a=i, b=i+1;
+    while(a>0 && i-a<3 && AROUND.includes(strip(T[a-1].n))) a--;
+    while(b<T.length && b-i<=3 && AROUND.includes(strip(T[b].n))) b++;
+    r.stone = T.slice(a,b).some(t=>NEG.includes(strip(t.n))) ? 'لا' : 'نعم';
+    use(T,a,b);
+  }
+
+  // الرقمين مع كلماتهم الدالة
+  const skip = ['هو','رقم','رقمو','رقمه','الرقم','القبر','قبر','تبعو','تبعه'];
+  for(let i=0;i<T.length;i++){
+    if(T[i].used) continue;
+    const w = strip(T[i].n);
+    const isRed = /^(ال)?(احمر|حمرا)$/.test(w);
+    const isFirst = /^(ال)?(رقم|رقمو|رقمه|اول)$/.test(w);
+    if(!isRed && !isFirst) continue;
+    let j=i+1, red=isRed;
+    while(j<T.length && !isNum(T[j])){
+      const x=strip(T[j].n);
+      if(/^(ال)?(احمر|حمرا)$/.test(x)) red=true;
+      else if(!skip.includes(x) && !/^(ال)?(اول|تسلسلي)$/.test(x)) break;
+      j++;
+    }
+    if(j>=T.length || !isNum(T[j]) || T[j].used) continue;
+    const num = readNumber(T,j);
+    r[red?'red':'n1'] = num.value;
+    use(T,i,num.end);
+    i = num.end-1;
+  }
+
+  // الاسم
+  const nameKey = T.findIndex(t => !t.used && /^(ال)?(اسم|اسمو|اسمه|اسمها|مرحوم|مرحومه)$/.test(strip(t.n)));
+  let nameParts = [];
+  if(nameKey >= 0){
+    T[nameKey].used = true;
+    let j = nameKey+1;
+    while(j<T.length && /^(ال)?(كامل|تلاتي|ثلاثي)$|^(هو|هي|هاد|هادا|هدا|تبعو|تبعها|تبع|صاحب|القبر)$/.test(T[j].n)) T[j++].used = true;
+    while(j<T.length && !T[j].used && !isNum(T[j])){ nameParts.push(T[j].raw); T[j++].used = true; }
+  }
+
+  // أرقام بدون كلمة دالة: بالترتيب
+  for(let i=0;i<T.length;i++){
+    if(T[i].used || !isNum(T[i])) continue;
+    const num = readNumber(T,i,true);
+    if(!r.n1) r.n1 = num.value; else if(!r.red) r.red = num.value;
+    use(T,i,num.end);
+    i = num.end-1;
+  }
+
+  if(!nameParts.length)
+    nameParts = T.filter(t => !t.used && !/^(و|ال)?(رقم|قبر|احمر|اول|هو|هي|هاد|هادا|هدا|هيدا|يلي|اللي|صاحب|تبعو|و)$/.test(t.n)).map(t=>t.raw);
+  r.name = fixName(nameParts).replace(/\s+و$/,'');
+  return r;
+}
+</script>
+
+<script>
+const $ = id => document.getElementById(id);
+const KEY='qadam-graves', FIELDS=['n1','red','name','stone'];
+let graves=[], editing=null;
+try{ graves = JSON.parse(localStorage.getItem(KEY)) || []; }catch(e){}
+const say = t => $('msg').textContent = t;
+function persist(){
+  try{ localStorage.setItem(KEY, JSON.stringify(graves)); return true; }
+  catch(e){ return false; }
+}
+
+function fill(){
+  const text=$('heard').value.trim(); if(!text) return;
+  const r=parseGrave(text);
+  $('formal').textContent = formal(r) && 'بالفصحى: '+formal(r);
+  FIELDS.forEach(f=>{ if(r[f]) $(f).value=r[f]; $(f).classList.toggle('missing', !$(f).value); });
+  const missing = FIELDS.filter(f=>!$(f).value).length;
+  say(missing ? 'في خانات ناقصة (باللون الأصفر)، عبّيها أو سجّل من جديد.' : 'راجع الخانات وبعدين اضغط حفظ.');
+  $('save').scrollIntoView({behavior:'smooth', block:'center'});
+}
+$('parse').onclick = () => { if(!$('heard').value.trim()) return; FIELDS.forEach(f=>$(f).value=''); fill(); };
+
+// التسجيل الصوتي
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec=null, on=false, base='', now='';
+function stopUI(){ on=false; $('mic').classList.remove('on'); $('mic').textContent='🎤 اضغط وسجّل'; }
+function listen(){
+  rec = new SR();
+  rec.lang='ar-SY'; rec.interimResults=true; rec.continuous=false;
+  rec.onresult = e => {
+    now = e.results[e.results.length-1][0].transcript;
+    $('heard').value = (base+' '+now).trim();
+  };
+  rec.onerror = e => {
+    if(e.error==='no-speech' || e.error==='aborted') return;
+    const m = {'not-allowed':'لازم تسمح للموقع يستخدم المايك.','service-not-allowed':'التعرف على الصوت مو مفعّل بهالمتصفح. جرّب Chrome.','network':'التسجيل بدو إنترنت.','audio-capture':'المايك مو شغال.'};
+    say(m[e.error] || 'صار خطأ بالتسجيل: '+e.error);
+    stopUI();
+  };
+  rec.onend = () => {
+    base = (base+' '+now).trim(); now='';
+    if(on) listen();
+    else { stopUI(); fill(); }
+  };
+  rec.start();
+}
+$('mic').onclick = () => {
+  if(!SR){ say('هالمتصفح ما بيدعم التسجيل. استخدم Chrome، أو اضغط مايك الكيبورد داخل مربع الكلام.'); return; }
+  if(on){ on=false; $('mic').textContent='لحظة…'; rec.stop(); return; }
+  reset(); on=true; base=''; now='';
+  say('');
+  $('mic').classList.add('on'); $('mic').textContent='⏹ عم يسمعك… اضغط لما تخلص';
+  listen();
+};
+
+function reset(){
+  editing=null; $('form').reset(); $('heard').value=''; $('formal').textContent=''; $('save').textContent='حفظ القبر';
+  FIELDS.forEach(f=>$(f).classList.remove('missing'));
+}
+$('clear').onclick = () => { reset(); say(''); };
+
+$('form').onsubmit = e => {
+  e.preventDefault();
+  if(on){ say('وقّف التسجيل أولاً.'); return; }
+  const g = {}; FIELDS.forEach(f=>g[f]=$(f).value.trim());
+  if(!g.n1 && !g.red && !g.name){ say('الخانات فاضية.'); return; }
+  const dup = g.red && graves.some((x,i)=>i!==editing && latin(x.red)===latin(g.red));
+  if(dup && !confirm('الرقم الأحمر '+g.red+' مسجل من قبل. بدك تحفظ على كل حال؟')) return;
+  if(editing===null) graves.push({...g, date:new Date().toLocaleDateString('en-CA')});
+  else Object.assign(graves[editing], g);
+  const ok=persist(); reset(); render();
+  say(ok ? '✅ انحفظ' : '⚠️ ما انحفظ على التلفون! نزّل الإكسل قبل ما تسكّر الصفحة.');
+};
+
+function render(){
+  const q=norm(latin($('search').value.trim()));
+  $('count').textContent=graves.length;
+  $('list').replaceChildren(...graves.map((g,i)=>[g,i]).reverse()
+    .filter(([g])=>!q || norm(latin([g.n1,g.red,g.name].join(' '))).includes(q))
+    .map(([g,i])=>{
+      const d=document.createElement('div'); d.className='item';
+      const b=document.createElement('b'); b.textContent=g.name||'(بدون اسم)';
+      const s=document.createElement('small'); s.textContent=`رقم ${g.n1||'—'} • أحمر ${g.red||'—'} • شاهدة: ${g.stone||'—'}`;
+      const row=document.createElement('div'); row.className='row';
+      const ed=document.createElement('button'); ed.textContent='تعديل';
+      ed.onclick=()=>{ editing=i; FIELDS.forEach(f=>$(f).value=g[f]); $('save').textContent='حفظ التعديل'; say(''); $('form').scrollIntoView({behavior:'smooth'}); };
+      const del=document.createElement('button'); del.textContent='حذف';
+      del.onclick=()=>{ if(!confirm('متأكد بدك تحذف: '+(g.name||g.red||g.n1)+'؟')) return; graves.splice(i,1); persist(); reset(); render(); };
+      row.append(ed,del); d.append(b,s,row); return d;
+    }));
+}
+$('search').oninput=render;
+
+// ملف إكسل (xlsx) بدون أي مكتبات خارجية
+const CRC = Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++) n = n&1 ? 0xEDB88320^(n>>>1) : n>>>1; return n>>>0});
+function crc32(b){ let c=~0; for(const x of b) c=CRC[(c^x)&255]^(c>>>8); return (~c)>>>0; }
+function zip(files){
+  const enc=new TextEncoder(), parts=[], central=[]; let offset=0;
+  const le=(...a)=>new Uint8Array(a.flatMap(([v,n])=>Array.from({length:n},(_,i)=>(v>>>(8*i))&255)));
+  for(const [name,text] of files){
+    const nm=enc.encode(name), data=enc.encode(text), c=crc32(data);
+    const common=[[20,2],[0x800,2],[0,2],[0,2],[0x21,2],[c,4],[data.length,4],[data.length,4],[nm.length,2],[0,2]];
+    parts.push(le([0x04034b50,4],...common), nm, data);
+    central.push(le([0x02014b50,4],[20,2],...common,[0,2],[0,2],[0,2],[0,4],[offset,4]), nm);
+    offset += 30+nm.length+data.length;
+  }
+  const size=central.reduce((s,p)=>s+p.length,0);
+  return [...parts, ...central, le([0x06054b50,4],[0,2],[0,2],[files.length,2],[files.length,2],[size,4],[offset,4],[0,2])];
+}
+function xlsxParts(list){
+  const esc=v=>String(v??'').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const rows=[['التسلسل','الرقم الأول','الرقم الأحمر','الاسم الكامل','شاهدة','تاريخ التوثيق'],
+    ...list.map((g,i)=>[i+1,g.n1,g.red,g.name,g.stone,g.date])];
+  const sheet=rows.map((r,i)=>`<row r="${i+1}">`+r.map((v,j)=>`<c r="${'ABCDEF'[j]}${i+1}" t="inlineStr" s="${i?0:1}"><is><t>${esc(v)}</t></is></c>`).join('')+'</row>').join('');
+  const X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', M='http://schemas.openxmlformats.org/spreadsheetml/2006/main',
+    R='http://schemas.openxmlformats.org/officeDocument/2006/relationships', P='http://schemas.openxmlformats.org/package/2006/relationships',
+    CT='application/vnd.openxmlformats-officedocument.spreadsheetml';
+  return [
+    ['[Content_Types].xml',`${X}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${CT}.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${CT}.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${CT}.styles+xml"/></Types>`],
+    ['_rels/.rels',`${X}<Relationships xmlns="${P}"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ['xl/workbook.xml',`${X}<workbook xmlns="${M}" xmlns:r="${R}"><sheets><sheet name="القبور" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+    ['xl/_rels/workbook.xml.rels',`${X}<Relationships xmlns="${P}"><Relationship Id="rId1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
+    ['xl/styles.xml',`${X}<styleSheet xmlns="${M}"><fonts count="2"><font><sz val="12"/><name val="Arial"/></font><font><b/><sz val="12"/><name val="Arial"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="2"><xf xfId="0"/><xf xfId="0" fontId="1" applyFont="1"/></cellXfs></styleSheet>`],
+    ['xl/worksheets/sheet1.xml',`${X}<worksheet xmlns="${M}"><sheetViews><sheetView workbookViewId="0" rightToLeft="1"><pane ySplit="1" topLeftCell="A2" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="3" width="15" customWidth="1"/><col min="4" max="4" width="35" customWidth="1"/><col min="5" max="6" width="16" customWidth="1"/></cols><sheetData>${sheet}</sheetData></worksheet>`]
+  ];
+}
+$('excel').onclick = () => {
+  if(!graves.length){ alert('لسا ما في قبور مسجلة.'); return; }
+  const blob=new Blob(zip(xlsxParts(graves)),{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download=`qadam-graves-${new Date().toLocaleDateString('en-CA')}.xlsx`;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+};
+render();
+</script>
+</body>
+</html>
