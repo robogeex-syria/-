@@ -34,7 +34,7 @@ input,select,textarea{font:inherit;font-size:1.05rem;width:100%;padding:11px;bor
 
 <section class="card">
   <button id="mic" type="button">🎤 اضغط وسجّل</button>
-  <p class="hint">احكي مثلاً:<br><b>«رقم ٢٥، أحمر ١٠٣، الاسم محمد أحمد الخطيب، في شاهدة»</b><br>أو «ما في شاهدة». وبعدين اضغط الزر مرة تانية.</p>
+  <p class="hint">احكي مثلاً:<br><b>«رقم ٢٥، أحمر ١٠٣، الاسم محمد أحمد الخطيب، نعم»</b><br>آخر كلمة «نعم» إذا في شاهدة، أو «لا» إذا ما في. وبعدين اضغط الزر مرة تانية.</p>
   <label for="heard">الكلام المسموع (فيك تعدلو)</label>
   <textarea id="heard" rows="3"></textarea>
   <p id="formal" class="hint"></p>
@@ -140,6 +140,17 @@ function parseGrave(text){
     while(b<T.length && b-i<=3 && AROUND.includes(strip(T[b].n))) b++;
     r.stone = T.slice(a,b).some(t=>NEG.includes(strip(t.n))) ? 'لا' : 'نعم';
     use(T,a,b);
+  }
+
+  // جواب مختصر «نعم» أو «لا» بدون كلمة شاهدة
+  if(!r.stone){
+    for(let i=T.length-1;i>=0;i--){
+      if(T[i].used) continue;
+      const w = strip(T[i].n), last = i===T.length-1;
+      const yes = w==='نعم' || (last && ['اي','ايه','ايوه','اه'].includes(w));
+      const no = w==='لا' || w==='لاء' || w==='كلا';
+      if(yes || no){ r.stone = yes ? 'نعم' : 'لا'; T[i].used = true; break; }
+    }
   }
 
   // الرقمين مع كلماتهم الدالة
